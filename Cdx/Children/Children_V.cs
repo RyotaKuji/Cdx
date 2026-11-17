@@ -1,5 +1,6 @@
 ﻿using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 using Spectre.Console;
 using Spectre.Console.Rendering;
 
@@ -50,7 +51,7 @@ internal class Children_V(Children model)
 				}
 			}
 			grid.AddRow(row.Select(
-				info => $"{GetItemMarker(info)} {TruncateByWidth(info.Name, maxWidth - 3, showTail)}"
+				info => Markup.Escape($"{GetItemMarker(info)} {TruncateByWidth(info.Name, maxWidth - 3, showTail)}")
 			).ToArray());
 		}
 
