@@ -159,7 +159,16 @@ internal class App(
 							return currentDirectory.Value.FullName;
 						}
 
-						(string output, string error) = RowCommandManager.Execute(formattedText, currentDirectory.Value, clipboard);
+						(string output, string error, DirectoryInfo rowCommandCurrentDirectory) =
+							RowCommandManager.Execute(formattedText, currentDirectory.Value, clipboard);
+						if (string.Equals(
+							currentDirectory.Value.FullName,
+							rowCommandCurrentDirectory.FullName,
+							StringComparison.OrdinalIgnoreCase) == false)
+						{
+							currentDirectory.SetValue(rowCommandCurrentDirectory);
+							history.Add(rowCommandCurrentDirectory);
+						}
 						if (string.IsNullOrEmpty(error) == false)
 						{
 							message.SetValue(error);

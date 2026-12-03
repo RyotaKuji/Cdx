@@ -5,7 +5,8 @@ using System.Text.RegularExpressions;
 internal static partial class RowCommandManager
 {
 	static readonly Regex clipboardIndexPattern = ReplacedPattern();
-	public static (string output, string error) Execute(string command, DirectoryInfo currentDirectory, Clipboard clipboard)
+	const string currentDirectoryMarker = "__CDX_CURRENT_DIRECTORY__";
+	public static (string output, string error, DirectoryInfo currentDirectory) Execute(string command, DirectoryInfo currentDirectory, Clipboard clipboard)
 	{
 		string[] commandParts = command.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 		StringBuilder formattedCommand = new();
@@ -66,13 +67,20 @@ internal static partial class RowCommandManager
 			startInfo.ArgumentList.Add("-NonInteractive");
 			startInfo.ArgumentList.Add("-Command");
 			startInfo.ArgumentList.Add(
-				$"""
+				$$"""
 				[Console]::InputEncoding = [Text.Encoding]::UTF8;
 				[Console]::OutputEncoding = [Text.Encoding]::UTF8;
 				$OutputEncoding = [Console]::OutputEncoding;
 				$PSStyle.OutputRendering = 'PlainText';
 				$ErrorView = 'NormalView';
-				{formattedCommand}
+				try
+				{
+					{{formattedCommand}}
+				}
+				finally
+				{
+					Write-Output '{{currentDirectoryMarker}}' (Get-Location).Path;
+				}
 				""");
 			using Process process = new() { StartInfo = startInfo };
 			process.Start();
@@ -80,12 +88,24 @@ internal static partial class RowCommandManager
 			string error = process.StandardError.ReadToEnd();
 			process.WaitForExit();
 
-			return (output, error);
+			DirectoryInfo finalCurrentDirectory = currentDirectory;
+			int markerIndex = output.LastIndexOf(currentDirectoryMarker, StringComparison.Ordinal);
+			if (markerIndex >= 0)
+			{
+				string currentDirectoryPath = output[(markerIndex + currentDirectoryMarker.Length)..].Trim();
+				if (string.IsNullOrWhiteSpace(currentDirectoryPath) == false)
+				{
+					finalCurrentDirectory = new(currentDirectoryPath);
+				}
+				output = output[..markerIndex].TrimEnd();
+			}
+
+			return (output, error, finalCurrentDirectory);
 		}
 		catch (Exception ex)
 		{
 			Console.WriteLine($"An error occurred while executing the command: {ex.Message}");
-			return (string.Empty, ex.Message);
+			return (string.Empty, ex.Message, currentDirectory);
 		}
 	}
 
